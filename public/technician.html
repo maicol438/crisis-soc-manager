@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Técnico — Crisis SOC</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #050b14; --surface: #0a1628; --surface2: #0d1f38;
+      --border: #1a3a5c; --accent: #00d4ff; --green: #00ff88;
+      --red: #ff3366; --yellow: #ffd700; --orange: #ff8c00;
+      --text: #c8d8e8; --muted: #4a6a8a;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,255,136,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,136,.025) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none; z-index: 0;
+    }
+
+    header {
+      position: relative; z-index: 1;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .role-badge {
+      background: rgba(0,255,136,.1);
+      border: 1px solid var(--green);
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 3px; text-transform: uppercase;
+      color: var(--green);
+    }
+    .room-id { font-family: 'Share Tech Mono', monospace; font-size: 0.8rem; color: var(--muted); }
+    .header-center h1 { font-size: 1rem; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; text-align: center; }
+    .phase-badge {
+      display: inline-block; margin-top: 2px;
+      padding: 2px 10px; border-radius: 4px;
+      font-size: .65rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+    }
+    .phase-waiting  { background: rgba(255,215,0,.15); color: var(--yellow); border: 1px solid rgba(255,215,0,.3); }
+    .phase-playing  { background: rgba(0,255,136,.12); color: var(--green);  border: 1px solid rgba(0,255,136,.3); }
+    .phase-gameover { background: rgba(255,51,102,.15); color: var(--red);   border: 1px solid rgba(255,51,102,.3); }
+    .phase-won      { background: rgba(0,255,136,.15); color: var(--green);  border: 1px solid var(--green); }
+
+    .conn-indicators { display: flex; gap: 16px; }
+    .conn-item { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: var(--muted); }
+    .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: all .3s; }
+    .conn-dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    main {
+      position: relative; z-index: 1;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      grid-template-rows: auto 1fr;
+      gap: 16px;
+      padding: 16px 24px;
+      max-width: 1200px; width: 100%; margin: 0 auto;
+    }
+
+    /* Crisis bar */
+    .crisis-section { grid-column: 1 / -1; }
+    .crisis-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px 24px;
+      display: flex; align-items: center; gap: 20px;
+    }
+    .crisis-label { font-size: 0.7rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); min-width: 120px; }
+    .crisis-bar-wrap { flex: 1; }
+    .crisis-bar-bg { height: 18px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid var(--border); overflow: hidden; }
+    .crisis-bar-fill { height: 100%; border-radius: 9px; background: linear-gradient(90deg,#00ff88,#ffd700,#ff8c00,#ff3366); transition: width .8s ease; }
+    .crisis-value { font-family: 'Share Tech Mono', monospace; font-size: 1.6rem; font-weight: 700; min-width: 60px; text-align: right; }
+
+    /* Action Panel */
+    .action-panel { display: flex; flex-direction: column; gap: 14px; }
+
+    /* Code Input */
+    .input-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 22px 24px;
+    }
+    .input-card-title { font-size: 0.7rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+    .input-row { display: flex; gap: 10px; align-items: stretch; }
+    .code-input {
+      flex: 1;
+      background: rgba(0,255,136,.04);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 18px;
+      color: var(--green);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      text-align: center;
+      outline: none;
+      transition: all .2s;
+    }
+    .code-input::placeholder { color: var(--muted); font-size: 0.9rem; letter-spacing: 2px; }
+    .code-input:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 20px rgba(0,255,136,.2);
+      background: rgba(0,255,136,.06);
+    }
+    .execute-btn {
+      padding: 14px 24px;
+      background: linear-gradient(135deg, #006633, #00aa55);
+      border: none; border-radius: 8px;
+      color: #fff;
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.8rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      cursor: pointer; transition: all .2s;
+      white-space: nowrap;
+    }
+    .execute-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,170,85,.4); }
+    .execute-btn:active { transform: translateY(0); }
+    .execute-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* Result Banner */
+    .result-banner {
+      border-radius: 8px; padding: 12px 16px; margin-top: 12px;
+      font-size: 0.8rem; line-height: 1.5;
+      display: none;
+      animation: slideIn .3s ease;
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+    .result-banner.success { background: rgba(0,255,136,.1); border: 1px solid rgba(0,255,136,.3); color: var(--green); display: block; }
+    .result-banner.error   { background: rgba(255,51,102,.1); border: 1px solid rgba(255,51,102,.3); color: var(--red); display: block; }
+
+    /* Available Actions Reference */
+    .ref-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+      flex: 1;
+    }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .card-header-title { font-size: 0.7rem; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+    .action-ref-item {
+      display: flex; align-items: flex-start; gap: 14px;
+      padding: 14px;
+      background: rgba(0,255,136,.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: border-color .3s;
+    }
+    .action-ref-item:last-child { margin-bottom: 0; }
+    .action-ref-item.last-used { border-color: var(--green); box-shadow: 0 0 12px rgba(0,255,136,.15); }
+    .action-icon { font-size: 1.5rem; min-width: 32px; text-align: center; }
+    .action-info { flex: 1; }
+    .action-name { font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; color: var(--text); margin-bottom: 4px; }
+    .action-effect { font-size: 0.7rem; color: var(--muted); line-height: 1.5; }
+    .action-effect span { color: var(--green); font-family: 'Share Tech Mono', monospace; }
+    .action-prefix {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      background: rgba(0,255,136,.08);
+      border: 1px solid rgba(0,255,136,.2);
+      border-radius: 4px;
+      padding: 2px 8px;
+      color: var(--green);
+      white-space: nowrap;
+      align-self: center;
+    }
+
+    /* Log card */
+    .log-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; }
+    .log-body { flex: 1; overflow-y: auto; font-family: 'Share Tech Mono', monospace; font-size: 0.65rem; line-height: 1.8; color: var(--muted); max-height: 260px; }
+    .log-body::-webkit-scrollbar { width: 4px; }
+    .log-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .log-entry { display: block; border-bottom: 1px solid rgba(255,255,255,.03); padding: 2px 0; }
+    .log-entry.success { color: var(--green); }
+    .log-entry.error   { color: var(--red); }
+    .log-entry.warn    { color: var(--yellow); }
+    .log-entry.info    { color: var(--accent); }
+
+    /* Tips */
+    .tips-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .tip { font-size: 0.7rem; color: var(--muted); line-height: 1.6; margin-bottom: 6px; }
+    .tip strong { color: var(--yellow); }
+
+    /* Overlays */
+    .overlay { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(5,11,20,.92); align-items: center; justify-content: center; }
+    .overlay.show { display: flex; }
+    .overlay-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 48px; text-align: center; max-width: 420px; }
+    .overlay-box .big-icon { font-size: 4rem; margin-bottom: 16px; }
+    .overlay-box h2 { font-size: 1.4rem; font-weight: 700; letter-spacing: 3px; margin-bottom: 12px; }
+    .overlay-box p { color: var(--muted); font-size: 0.85rem; line-height: 1.6; }
+    .btn-reset { display: inline-block; margin-top: 24px; padding: 10px 24px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-family: inherit; font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+    .btn-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+    .waiting-overlay { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(5,11,20,.85); align-items: center; justify-content: center; }
+    .waiting-overlay.show { display: flex; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:14px">
+      <div class="role-badge">🔧 Técnico</div>
+      <div class="room-id">SALA: <span id="roomIdDisplay">—</span></div>
+    </div>
+    <div class="header-center">
+      <h1>⚙️ Consola de Respuesta SOC</h1>
+      <span class="phase-badge phase-waiting" id="phaseBadge">ESPERANDO...</span>
+    </div>
+    <div class="conn-indicators">
+      <div class="conn-item"><div class="conn-dot on" id="dotTech"></div> Técnico</div>
+      <div class="conn-item"><div class="conn-dot" id="dotMon"></div> Monitor</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Crisis -->
+    <div class="crisis-section">
+      <div class="crisis-card">
+        <div class="crisis-label">⚠️ Nivel de Crisis</div>
+        <div class="crisis-bar-wrap">
+          <div class="crisis-bar-bg">
+            <div class="crisis-bar-fill" id="crisisBar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="crisis-value" id="crisisValue" style="color:var(--green)">0%</div>
+      </div>
+    </div>
+
+    <!-- Acción -->
+    <div class="action-panel">
+      <!-- Input de código -->
+      <div class="input-card">
+        <div class="input-card-title">⚡ Ejecutar Contramedida — Ingresa el código del Monitor</div>
+        <div class="input-row">
+          <input class="code-input" id="codeInput" type="text" placeholder="XXX-0000" maxlength="8" autocomplete="off"/>
+          <button class="execute-btn" id="executeBtn" onclick="executeAction()">▶ EJECUTAR</button>
+        </div>
+        <div class="result-banner" id="resultBanner"></div>
+      </div>
+
+      <!-- Referencia de acciones -->
+      <div class="ref-card">
+        <div class="card-header">
+          <span class="card-header-title">📖 Acciones Disponibles</span>
+          <span style="font-size:.65rem;color:var(--muted)">Pide el código al Monitor</span>
+        </div>
+
+        <div class="action-ref-item" id="ref-ISO">
+          <div class="action-icon">🛡️</div>
+          <div class="action-info">
+            <div class="action-name">Aislar Red</div>
+            <div class="action-effect">Reduce tráfico malicioso <span>↓28%</span> y logins <span>↓100</span>. Corta rutas de C&C.</div>
+          </div>
+          <div class="action-prefix">ISO-####</div>
+        </div>
+
+        <div class="action-ref-item" id="ref-DEC">
+          <div class="action-icon">🔑</div>
+          <div class="action-info">
+            <div class="action-name">Desencriptar Archivos</div>
+            <div class="action-effect">Recupera archivos secuestrados <span>↓35%</span>. Genera llave maestra AES-256.</div>
+          </div>
+          <div class="action-prefix">DEC-####</div>
+        </div>
+
+        <div class="action-ref-item" id="ref-BLK">
+          <div class="action-icon">🔒</div>
+          <div class="action-info">
+            <div class="action-name">Bloquear Puertos IP</div>
+            <div class="action-effect">Detiene intentos de acceso <span>↓600</span>. Cierra puertos 22, 3389, 445.</div>
+          </div>
+          <div class="action-prefix">BLK-####</div>
+        </div>
+
+        <div class="action-ref-item" id="ref-EMR">
+          <div class="action-icon">⛔</div>
+          <div class="action-info">
+            <div class="action-name">Apagado de Emergencia</div>
+            <div class="action-effect">Máximo impacto: tráfico <span>↓45%</span>, archivos <span>↓20%</span>, logins <span>↓300</span>. Usar con precaución.</div>
+          </div>
+          <div class="action-prefix">EMR-####</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <!-- Tips -->
+      <div class="tips-card">
+        <div class="card-header">
+          <span class="card-header-title">💡 Guía de Operación</span>
+        </div>
+        <div class="tip">1. <strong>Comunícate</strong> con el Monitor en tiempo real (voz o chat).</div>
+        <div class="tip">2. El Monitor ve los códigos de acción. <strong>Pídelos</strong> según la situación.</div>
+        <div class="tip">3. Cada código es de <strong>un solo uso</strong>. Al ejecutarlo se renueva.</div>
+        <div class="tip">4. Prioriza <strong>BLOQUEAR PUERTOS</strong> si los logins están críticos.</div>
+        <div class="tip">5. Usa <strong>APAGADO DE EMERGENCIA</strong> si todo está en rojo.</div>
+      </div>
+
+      <!-- Métricas básicas (solo visual) -->
+      <div class="tips-card">
+        <div class="card-header"><span class="card-header-title">📊 Estado del Sistema</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="metric-row" style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:.75rem;color:var(--muted)">📡 Tráfico Malicioso</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.85rem" id="miniTraffic">—</span>
+          </div>
+          <div style="height:4px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden">
+            <div id="miniBarT" style="height:100%;border-radius:2px;background:var(--green);transition:width .8s"></div>
+          </div>
+          <div class="metric-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+            <span style="font-size:.75rem;color:var(--muted)">🔒 Archivos Encriptados</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.85rem" id="miniFiles">—</span>
+          </div>
+          <div style="height:4px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden">
+            <div id="miniBarF" style="height:100%;border-radius:2px;background:var(--green);transition:width .8s"></div>
+          </div>
+          <div class="metric-row" style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+            <span style="font-size:.75rem;color:var(--muted)">🔑 Intentos Fallidos</span>
+            <span style="font-family:'Share Tech Mono',monospace;font-size:.85rem" id="miniLogins">—</span>
+          </div>
+          <div style="height:4px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden">
+            <div id="miniBarL" style="height:100%;border-radius:2px;background:var(--green);transition:width .8s"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Log -->
+      <div class="log-card" style="flex:1">
+        <div class="card-header"><span class="card-header-title">📋 Log de Eventos</span></div>
+        <div class="log-body" id="logBody">
+          <span class="log-entry">Conectando al servidor SOC...</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Overlays -->
+  <div class="overlay" id="overlayGameover">
+    <div class="overlay-box">
+      <div class="big-icon">💀</div>
+      <h2 style="color:var(--red)">SISTEMA COMPROMETIDO</h2>
+      <p>El ransomware tomó el control total. La infraestructura fue cifrada por completo.</p>
+      <button class="btn-reset" onclick="location.href='/'">← Volver al Inicio</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlayWon">
+    <div class="overlay-box">
+      <div class="big-icon">🏆</div>
+      <h2 style="color:var(--green)">¡MISIÓN CUMPLIDA!</h2>
+      <p>Excelente trabajo en equipo. El ataque fue contenido y el sistema asegurado.</p>
+      <button class="btn-reset" onclick="location.href='/'">← Nueva Partida</button>
+    </div>
+  </div>
+
+  <div class="waiting-overlay" id="overlayWaiting">
+    <div class="overlay-box">
+      <div class="big-icon">⏳</div>
+      <h2 style="color:var(--yellow)">ESPERANDO MONITOR</h2>
+      <p>El Monitor aún no está conectado. La partida comenzará automáticamente cuando ambos estén listos.</p>
+      <p style="margin-top:12px;font-family:'Share Tech Mono',monospace;font-size:1.2rem;color:var(--accent)" id="waitingRoom">—</p>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const roomId = (params.get('room') || 'SOC01').toUpperCase();
+    const role   = 'technician';
+
+    document.getElementById('roomIdDisplay').textContent = roomId;
+    document.getElementById('waitingRoom').textContent   = `ID: ${roomId}`;
+
+    const socket = io();
+    let lastAction = null;
+
+    socket.on('connect', () => {
+      socket.emit('join-room', { roomId, role });
+    });
+
+    socket.on('joined', () => console.log('Conectado como Técnico en sala', roomId));
+
+    socket.on('error', ({ message }) => {
+      alert(`⚠️ ${message}`);
+      location.href = '/';
+    });
+
+    socket.on('game-start', () => {
+      document.getElementById('overlayWaiting').classList.remove('show');
+    });
+
+    socket.on('game-over', () => document.getElementById('overlayGameover').classList.add('show'));
+    socket.on('game-won',  () => document.getElementById('overlayWon').classList.add('show'));
+    socket.on('game-reset', () => location.reload());
+
+    socket.on('state-update', ({ metrics, phase, logs }) => {
+      updateUI(metrics, phase, logs);
+    });
+
+    socket.on('action-result', ({ success, message, action }) => {
+      const banner = document.getElementById('resultBanner');
+      banner.className = `result-banner ${success ? 'success' : 'error'}`;
+      banner.textContent = message;
+
+      if (success && action) {
+        lastAction = action;
+        document.querySelectorAll('.action-ref-item').forEach(el => el.classList.remove('last-used'));
+        const prefix = action.split('_')[0].substring(0, 3);
+        const refEl = document.getElementById(`ref-${prefix}`);
+        if (refEl) refEl.classList.add('last-used');
+      }
+
+      document.getElementById('codeInput').value = '';
+      setTimeout(() => { banner.className = 'result-banner'; }, 5000);
+    });
+
+    function executeAction() {
+      const code = document.getElementById('codeInput').value.trim().toUpperCase();
+      if (!code || code.length < 8) {
+        showBanner('⚠️ Ingresa un código completo (ej: ISO-1234)', 'error');
+        return;
+      }
+      socket.emit('action', { roomId, code });
+    }
+
+    function showBanner(msg, type) {
+      const banner = document.getElementById('resultBanner');
+      banner.className = `result-banner ${type}`;
+      banner.textContent = msg;
+      setTimeout(() => { banner.className = 'result-banner'; }, 4000);
+    }
+
+    function updateUI(metrics, phase, logs) {
+      const pb = document.getElementById('phaseBadge');
+      const labels = { waiting:'ESPERANDO...', playing:'● EN VIVO', gameover:'CRISIS TOTAL', won:'NEUTRALIZADO' };
+      pb.textContent = labels[phase] || phase;
+      pb.className = 'phase-badge phase-' + phase;
+
+      if (phase === 'waiting') document.getElementById('overlayWaiting').classList.add('show');
+      else document.getElementById('overlayWaiting').classList.remove('show');
+
+      if (phase === 'playing') {
+        document.getElementById('dotMon').classList.add('on');
+        document.getElementById('executeBtn').disabled = false;
+      } else {
+        document.getElementById('executeBtn').disabled = true;
+      }
+
+      // Crisis
+      const cl = metrics.crisisLevel || 0;
+      document.getElementById('crisisBar').style.width = cl + '%';
+      const cv = document.getElementById('crisisValue');
+      cv.textContent = cl + '%';
+      cv.style.color = cl < 40 ? 'var(--green)' : cl < 70 ? 'var(--yellow)' : cl < 90 ? 'var(--orange)' : 'var(--red)';
+
+      // Mini metrics
+      const colorFor = pct => pct < 30 ? 'var(--green)' : pct < 60 ? 'var(--yellow)' : pct < 80 ? 'var(--orange)' : 'var(--red)';
+
+      const tPct = Math.min(metrics.maliciousTraffic, 100);
+      document.getElementById('miniTraffic').textContent = metrics.maliciousTraffic.toFixed(1) + '%';
+      document.getElementById('miniTraffic').style.color = colorFor(tPct);
+      document.getElementById('miniBarT').style.width    = tPct + '%';
+      document.getElementById('miniBarT').style.background = colorFor(tPct);
+
+      const fPct = Math.min(metrics.encryptedFiles, 100);
+      document.getElementById('miniFiles').textContent = metrics.encryptedFiles.toFixed(1) + '%';
+      document.getElementById('miniFiles').style.color = colorFor(fPct);
+      document.getElementById('miniBarF').style.width    = fPct + '%';
+      document.getElementById('miniBarF').style.background = colorFor(fPct);
+
+      const lPct = Math.min(metrics.failedLogins / 10, 100);
+      document.getElementById('miniLogins').textContent = metrics.failedLogins.toLocaleString();
+      document.getElementById('miniLogins').style.color = colorFor(lPct);
+      document.getElementById('miniBarL').style.width    = lPct + '%';
+      document.getElementById('miniBarL').style.background = colorFor(lPct);
+
+      if (logs && logs.length) renderLogs(logs);
+    }
+
+    function renderLogs(logs) {
+      const body = document.getElementById('logBody');
+      body.innerHTML = logs.map(line => {
+        let cls = '';
+        if (line.includes('✅') || line.includes('🏆') || line.includes('SEGURO')) cls = 'success';
+        else if (line.includes('❌') || line.includes('💀') || line.includes('COMPROMETIDO')) cls = 'error';
+        else if (line.includes('⚠️') || line.includes('🚨') || line.includes('ALERTA')) cls = 'warn';
+        else if (line.includes('conectado') || line.includes('Técnico') || line.includes('🔑') || line.includes('🛡️')) cls = 'info';
+        return `<span class="log-entry ${cls}">${line}</span>`;
+      }).join('');
+      body.scrollTop = body.scrollHeight;
+    }
+
+    // Enter key to submit
+    document.getElementById('codeInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') executeAction();
+    });
+
+    // Auto-format: uppercase + dash after 3 chars
+    document.getElementById('codeInput').addEventListener('input', e => {
+      let val = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (val.length === 3 && !val.includes('-')) val = val + '-';
+      e.target.value = val;
+    });
+  </script>
+</body>
+</html>

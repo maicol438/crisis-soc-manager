@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Crisis SOC — Centro de Operaciones de Seguridad</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #050b14;
+      --surface:  #0a1628;
+      --border:   #1a3a5c;
+      --accent:   #00d4ff;
+      --green:    #00ff88;
+      --red:      #ff3366;
+      --yellow:   #ffd700;
+      --text:     #c8d8e8;
+      --muted:    #4a6a8a;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: gridMove 20s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes gridMove { from { background-position: 0 0; } to { background-position: 40px 40px; } }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 520px;
+      padding: 24px;
+    }
+
+    .logo {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .logo-icon {
+      font-size: 3.5rem;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { text-shadow: 0 0 20px var(--accent), 0 0 40px var(--accent); }
+      50%       { text-shadow: 0 0 10px var(--accent); }
+    }
+    .logo h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      margin-top: 8px;
+    }
+    .logo p {
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--muted);
+      font-size: 0.75rem;
+      letter-spacing: 2px;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 32px;
+      box-shadow: 0 0 40px rgba(0,212,255,.08);
+    }
+
+    .card-title {
+      font-size: 0.7rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .field { margin-bottom: 20px; }
+    .field label {
+      display: block;
+      font-size: 0.75rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .field input {
+      width: 100%;
+      background: rgba(0,212,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      color: var(--accent);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 1rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(0,212,255,.15);
+    }
+    .field input::placeholder { color: var(--muted); letter-spacing: 1px; text-transform: none; }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .role-btn {
+      background: rgba(0,212,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px 12px;
+      cursor: pointer;
+      transition: all .2s;
+      text-align: center;
+    }
+    .role-btn:hover { border-color: var(--accent); background: rgba(0,212,255,.08); }
+    .role-btn.selected { border-color: var(--accent); background: rgba(0,212,255,.12); box-shadow: 0 0 16px rgba(0,212,255,.2); }
+    .role-btn .icon { font-size: 2rem; display: block; margin-bottom: 8px; }
+    .role-btn .name { font-size: 0.8rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); }
+    .role-btn .desc { font-size: 0.65rem; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #0066aa, #0099cc);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-primary::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,.1), transparent);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 24px rgba(0,153,204,.4); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .divider {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.7rem;
+      letter-spacing: 2px;
+      margin: 20px 0;
+      position: relative;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 40%;
+      height: 1px;
+      background: var(--border);
+    }
+    .divider::before { left: 0; }
+    .divider::after { right: 0; }
+
+    .error-msg {
+      background: rgba(255,51,102,.1);
+      border: 1px solid rgba(255,51,102,.3);
+      border-radius: 6px;
+      padding: 10px 14px;
+      color: var(--red);
+      font-size: 0.8rem;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .status-bar {
+      margin-top: 24px;
+      text-align: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      animation: blink 1s ease-in-out infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo">
+      <div class="logo-icon">🛡️</div>
+      <h1>Crisis SOC</h1>
+      <p>SECURITY OPERATIONS CENTER — CRISIS MANAGEMENT SYSTEM</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🔐 Acceso al Sistema</div>
+
+      <div class="field">
+        <label>ID de Sala</label>
+        <input id="roomId" type="text" placeholder="Ej: SOC01" maxlength="10"/>
+      </div>
+
+      <div class="field">
+        <label>Selecciona tu Rol</label>
+        <div class="role-grid">
+          <div class="role-btn" id="btn-monitor" onclick="selectRole('monitor')">
+            <span class="icon">👁️</span>
+            <div class="name">Monitor</div>
+            <div class="desc">Observa métricas y comunica códigos al Técnico</div>
+          </div>
+          <div class="role-btn" id="btn-technician" onclick="selectRole('technician')">
+            <span class="icon">🔧</span>
+            <div class="name">Técnico</div>
+            <div class="desc">Recibe códigos y ejecuta contramedidas</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="joinRoom()">⚡ Ingresar al Sistema</button>
+      <div class="error-msg" id="errorMsg"></div>
+
+      <div class="divider">o</div>
+
+      <button class="btn-primary" style="background: linear-gradient(135deg,#003d1a,#006633);" onclick="createRoom()">
+        ＋ Crear Nueva Sala
+      </button>
+    </div>
+
+    <div class="status-bar">
+      <span class="status-dot"></span>
+      SISTEMA OPERATIVO — LISTO PARA CONEXIONES
+    </div>
+  </div>
+
+  <script>
+    let selectedRole = null;
+
+    function selectRole(role) {
+      selectedRole = role;
+      document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('selected'));
+      document.getElementById(`btn-${role}`).classList.add('selected');
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorMsg');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 4000);
+    }
+
+    function joinRoom() {
+      const roomId = document.getElementById('roomId').value.trim().toUpperCase();
+      if (!roomId) return showError('⚠️ Ingresa un ID de sala válido.');
+      if (!selectedRole) return showError('⚠️ Selecciona un rol antes de ingresar.');
+      const page = selectedRole === 'monitor' ? 'monitor.html' : 'technician.html';
+      window.location.href = `/${page}?room=${roomId}&role=${selectedRole}`;
+    }
+
+    async function createRoom() {
+      const roomId = document.getElementById('roomId').value.trim().toUpperCase() ||
+                     Math.random().toString(36).substring(2,7).toUpperCase();
+      try {
+        const res = await fetch('/api/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ roomId })
+        });
+        const data = await res.json();
+        if (!res.ok) return showError(`❌ ${data.error}`);
+        document.getElementById('roomId').value = data.roomId;
+        showError(`✅ Sala ${data.roomId} creada. Ahora selecciona tu rol e ingresa.`);
+        document.getElementById('errorMsg').style.background = 'rgba(0,255,136,.08)';
+        document.getElementById('errorMsg').style.borderColor = 'rgba(0,255,136,.3)';
+        document.getElementById('errorMsg').style.color = '#00ff88';
+        document.getElementById('errorMsg').style.display = 'block';
+      } catch {
+        showError('❌ Error de conexión con el servidor.');
+      }
+    }
+
+    // Allow Enter key
+    document.getElementById('roomId').addEventListener('keydown', e => {
+      if (e.key === 'Enter') joinRoom();
+    });
+  </script>
+</body>
+</html>

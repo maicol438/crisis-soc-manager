@@ -1,0 +1,238 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Crisis SOC API",
+    "version": "1.0.0",
+    "description": "API REST para el sistema asimétrico de gestión de crisis de ciberseguridad (SOC/Ransomware). Gestiona salas de juego en tiempo real con Socket.io.",
+    "contact": {
+      "name": "Crisis SOC Team"
+    }
+  },
+  "servers": [
+    { "url": "http://localhost:3000", "description": "Servidor local de desarrollo" }
+  ],
+  "tags": [
+    { "name": "Salas", "description": "Gestión de salas de juego" }
+  ],
+  "paths": {
+    "/api/rooms": {
+      "get": {
+        "tags": ["Salas"],
+        "summary": "Listar todas las salas activas",
+        "description": "Retorna una lista con todas las salas creadas, su estado y jugadores conectados.",
+        "responses": {
+          "200": {
+            "description": "Lista de salas obtenida exitosamente",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RoomList" },
+                "example": {
+                  "total": 1,
+                  "rooms": [
+                    {
+                      "roomId": "SOC01",
+                      "phase": "playing",
+                      "players": { "monitor": "conectado", "technician": "conectado" },
+                      "metrics": {
+                        "maliciousTraffic": 45.3,
+                        "encryptedFiles": 30.1,
+                        "failedLogins": 820,
+                        "crisisLevel": 52
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Salas"],
+        "summary": "Crear una nueva sala",
+        "description": "Crea una sala de juego con un ID personalizado o uno generado automáticamente.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roomId": {
+                    "type": "string",
+                    "description": "ID personalizado de la sala (opcional). Se generará uno automático si no se provee.",
+                    "example": "SOC01"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sala creada exitosamente",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateRoomResponse" },
+                "example": { "roomId": "SOC01", "message": "Sala creada exitosamente", "phase": "waiting" }
+              }
+            }
+          },
+          "409": {
+            "description": "El ID de sala ya existe",
+            "content": {
+              "application/json": {
+                "example": { "error": "La sala ya existe", "roomId": "SOC01" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}": {
+      "get": {
+        "tags": ["Salas"],
+        "summary": "Obtener estado de una sala",
+        "description": "Retorna el estado completo de una sala: métricas actuales, jugadores y logs de eventos.",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "ID único de la sala",
+            "example": "SOC01"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado de la sala",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RoomDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Sala no encontrada",
+            "content": {
+              "application/json": {
+                "example": { "error": "Sala no encontrada" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Salas"],
+        "summary": "Eliminar una sala",
+        "description": "Elimina una sala y detiene su ciclo de degradación activo.",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "SOC01"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sala eliminada correctamente",
+            "content": {
+              "application/json": {
+                "example": { "message": "Sala SOC01 eliminada correctamente" }
+              }
+            }
+          },
+          "404": {
+            "description": "Sala no encontrada"
+          }
+        }
+      }
+    },
+    "/api/rooms/{roomId}/reset": {
+      "post": {
+        "tags": ["Salas"],
+        "summary": "Reiniciar una sala",
+        "description": "Restablece todas las métricas al estado inicial sin desconectar a los jugadores.",
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "SOC01"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sala reiniciada exitosamente",
+            "content": {
+              "application/json": {
+                "example": { "message": "Sala reiniciada", "roomId": "SOC01" }
+              }
+            }
+          },
+          "404": { "description": "Sala no encontrada" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Metrics": {
+        "type": "object",
+        "properties": {
+          "maliciousTraffic": { "type": "number", "description": "% de tráfico malicioso en la red (0-100)", "example": 45.3 },
+          "encryptedFiles":   { "type": "number", "description": "% de archivos encriptados por ransomware (0-100)", "example": 30.1 },
+          "failedLogins":     { "type": "integer", "description": "Número de intentos de acceso fallidos", "example": 820 },
+          "crisisLevel":      { "type": "integer", "description": "Nivel global de crisis (0-100)", "example": 52 }
+        }
+      },
+      "Players": {
+        "type": "object",
+        "properties": {
+          "monitor":    { "type": "string", "enum": ["conectado", "esperando"] },
+          "technician": { "type": "string", "enum": ["conectado", "esperando"] }
+        }
+      },
+      "RoomList": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "integer" },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "roomId":  { "type": "string" },
+                "phase":   { "type": "string", "enum": ["waiting", "playing", "gameover", "won"] },
+                "players": { "$ref": "#/components/schemas/Players" },
+                "metrics": { "$ref": "#/components/schemas/Metrics" }
+              }
+            }
+          }
+        }
+      },
+      "RoomDetail": {
+        "type": "object",
+        "properties": {
+          "roomId":  { "type": "string" },
+          "phase":   { "type": "string", "enum": ["waiting", "playing", "gameover", "won"] },
+          "metrics": { "$ref": "#/components/schemas/Metrics" },
+          "players": { "$ref": "#/components/schemas/Players" },
+          "logs":    { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "CreateRoomResponse": {
+        "type": "object",
+        "properties": {
+          "roomId":  { "type": "string" },
+          "message": { "type": "string" },
+          "phase":   { "type": "string" }
+        }
+      }
+    }
+  }
+}

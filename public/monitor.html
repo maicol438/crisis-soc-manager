@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Monitor — Crisis SOC</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #050b14; --surface: #0a1628; --surface2: #0d1f38;
+      --border: #1a3a5c; --accent: #00d4ff; --green: #00ff88;
+      --red: #ff3366; --yellow: #ffd700; --orange: #ff8c00;
+      --text: #c8d8e8; --muted: #4a6a8a;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Exo 2', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,.03) 1px, transparent 1px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Header ── */
+    header {
+      position: relative; z-index: 1;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    .role-badge {
+      background: rgba(0,212,255,.12);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 4px 12px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .room-id { font-family: 'Share Tech Mono', monospace; font-size: 0.8rem; color: var(--muted); }
+    .header-center { text-align: center; }
+    .header-center h1 { font-size: 1rem; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; }
+    .phase-badge {
+      display: inline-block; margin-top: 2px;
+      padding: 2px 10px; border-radius: 4px;
+      font-size: 0.65rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+    }
+    .phase-waiting   { background: rgba(255,215,0,.15); color: var(--yellow); border: 1px solid rgba(255,215,0,.3); }
+    .phase-playing   { background: rgba(0,255,136,.12); color: var(--green);  border: 1px solid rgba(0,255,136,.3); }
+    .phase-gameover  { background: rgba(255,51,102,.15); color: var(--red);   border: 1px solid rgba(255,51,102,.3); }
+    .phase-won       { background: rgba(0,255,136,.15); color: var(--green);  border: 1px solid var(--green); }
+
+    .conn-indicators { display: flex; gap: 16px; }
+    .conn-item { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: var(--muted); }
+    .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: all .3s; }
+    .conn-dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    /* ── Layout ── */
+    main {
+      position: relative; z-index: 1;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      grid-template-rows: auto 1fr;
+      gap: 16px;
+      padding: 16px 24px;
+      max-width: 1400px; width: 100%; margin: 0 auto;
+    }
+
+    /* ── Crisis Bar ── */
+    .crisis-section { grid-column: 1 / -1; }
+    .crisis-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 24px;
+      display: flex; align-items: center; gap: 20px;
+    }
+    .crisis-label { font-size: 0.7rem; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); min-width: 120px; }
+    .crisis-bar-wrap { flex: 1; }
+    .crisis-bar-bg {
+      height: 18px; border-radius: 9px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+    }
+    .crisis-bar-fill {
+      height: 100%; border-radius: 9px;
+      background: linear-gradient(90deg, #00ff88, #ffd700, #ff8c00, #ff3366);
+      transition: width .8s ease;
+      position: relative;
+    }
+    .crisis-bar-fill::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(transparent 40%, rgba(255,255,255,.15) 100%);
+    }
+    .crisis-value { font-family: 'Share Tech Mono', monospace; font-size: 1.6rem; font-weight: 700; min-width: 60px; text-align: right; }
+
+    /* ── Metrics Grid ── */
+    .metrics-section { display: flex; flex-direction: column; gap: 14px; }
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      transition: border-color .3s;
+    }
+    .metric-card.alert { border-color: var(--red); box-shadow: 0 0 16px rgba(255,51,102,.15); }
+    .metric-card.warn  { border-color: var(--orange); }
+    .metric-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .metric-name {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.75rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted);
+    }
+    .metric-icon { font-size: 1.1rem; }
+    .metric-value { font-family: 'Share Tech Mono', monospace; font-size: 1.8rem; font-weight: 700; }
+    .metric-value.safe   { color: var(--green); }
+    .metric-value.warn   { color: var(--yellow); }
+    .metric-value.danger { color: var(--orange); }
+    .metric-value.crit   { color: var(--red); animation: flash .5s ease-in-out infinite; }
+    @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+    .metric-bar-bg { height: 6px; border-radius: 3px; background: rgba(255,255,255,.06); overflow: hidden; }
+    .metric-bar-fill { height: 100%; border-radius: 3px; transition: width .8s ease, background .5s; }
+    .metric-trend { font-size: 0.65rem; color: var(--muted); margin-top: 6px; font-family: 'Share Tech Mono', monospace; }
+
+    /* ── Sidebar ── */
+    .sidebar { display: flex; flex-direction: column; gap: 14px; }
+
+    /* Action Codes */
+    .codes-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      flex-shrink: 0;
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-header-title {
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 3px;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .codes-subtitle { font-size: 0.65rem; color: var(--red); margin-bottom: 14px; }
+
+    .code-item {
+      background: rgba(0,212,255,.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between;
+      transition: all .3s;
+    }
+    .code-item:last-child { margin-bottom: 0; }
+    .code-item.used { opacity: .4; }
+    .code-info { flex: 1; }
+    .code-action { font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .code-desc { font-size: 0.7rem; color: var(--text); line-height: 1.3; }
+    .code-value {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(0,212,255,.1);
+      border: 1px solid rgba(0,212,255,.3);
+      border-radius: 6px;
+      padding: 6px 10px;
+      letter-spacing: 2px;
+      text-align: center;
+      min-width: 90px;
+      animation: codeGlow 2s ease-in-out infinite;
+    }
+    @keyframes codeGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(0,212,255,.3); }
+      50%       { box-shadow: 0 0 16px rgba(0,212,255,.5); }
+    }
+
+    /* Log Card */
+    .log-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .log-body {
+      flex: 1;
+      overflow-y: auto;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      line-height: 1.8;
+      color: var(--muted);
+      max-height: 280px;
+    }
+    .log-body::-webkit-scrollbar { width: 4px; }
+    .log-body::-webkit-scrollbar-track { background: transparent; }
+    .log-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .log-entry { display: block; border-bottom: 1px solid rgba(255,255,255,.03); padding: 2px 0; }
+    .log-entry.success { color: var(--green); }
+    .log-entry.error   { color: var(--red); }
+    .log-entry.warn    { color: var(--yellow); }
+    .log-entry.info    { color: var(--accent); }
+
+    /* Overlay */
+    .overlay {
+      display: none;
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(5,11,20,.92);
+      align-items: center; justify-content: center;
+    }
+    .overlay.show { display: flex; }
+    .overlay-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 48px;
+      text-align: center;
+      max-width: 420px;
+    }
+    .overlay-box .big-icon { font-size: 4rem; margin-bottom: 16px; }
+    .overlay-box h2 { font-size: 1.4rem; font-weight: 700; letter-spacing: 3px; margin-bottom: 12px; }
+    .overlay-box p { color: var(--muted); font-size: 0.85rem; line-height: 1.6; }
+    .overlay-box .btn-reset {
+      display: inline-block; margin-top: 24px;
+      padding: 10px 24px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-family: inherit;
+      font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase;
+      cursor: pointer;
+    }
+    .overlay-box .btn-reset:hover { border-color: var(--accent); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <div class="role-badge">👁️ Monitor</div>
+      <div class="room-id">SALA: <span id="roomIdDisplay">—</span></div>
+    </div>
+    <div class="header-center">
+      <h1>🛡️ Centro de Operaciones SOC</h1>
+      <span class="phase-badge phase-waiting" id="phaseBadge">ESPERANDO...</span>
+    </div>
+    <div class="conn-indicators">
+      <div class="conn-item">
+        <div class="conn-dot on" id="dotMonitor"></div> Monitor
+      </div>
+      <div class="conn-item">
+        <div class="conn-dot" id="dotTechnician"></div> Técnico
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Crisis Bar -->
+    <div class="crisis-section">
+      <div class="crisis-card">
+        <div class="crisis-label">⚠️ Nivel de Crisis</div>
+        <div class="crisis-bar-wrap">
+          <div class="crisis-bar-bg">
+            <div class="crisis-bar-fill" id="crisisBar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="crisis-value" id="crisisValue" style="color:var(--green)">0%</div>
+      </div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="metrics-section">
+
+      <!-- Tráfico Malicioso -->
+      <div class="metric-card" id="cardTraffic">
+        <div class="metric-header">
+          <div class="metric-name"><span class="metric-icon">📡</span> Tráfico Malicioso en Red</div>
+        </div>
+        <div class="metric-value safe" id="valTraffic">12.0%</div>
+        <div class="metric-bar-bg" style="margin-top:10px">
+          <div class="metric-bar-fill" id="barTraffic" style="width:12%;background:var(--green)"></div>
+        </div>
+        <div class="metric-trend" id="trendTraffic">▲ Monitoreo activo — Paquetes analizados en tiempo real</div>
+      </div>
+
+      <!-- Archivos Encriptados -->
+      <div class="metric-card" id="cardFiles">
+        <div class="metric-header">
+          <div class="metric-name"><span class="metric-icon">🔒</span> Archivos Encriptados (Ransomware)</div>
+        </div>
+        <div class="metric-value safe" id="valFiles">8.0%</div>
+        <div class="metric-bar-bg" style="margin-top:10px">
+          <div class="metric-bar-fill" id="barFiles" style="width:8%;background:var(--green)"></div>
+        </div>
+        <div class="metric-trend" id="trendFiles">Propagación inicial detectada en sector /docs</div>
+      </div>
+
+      <!-- Intentos de Acceso -->
+      <div class="metric-card" id="cardLogins">
+        <div class="metric-header">
+          <div class="metric-name"><span class="metric-icon">🔑</span> Intentos de Acceso Fallidos</div>
+        </div>
+        <div class="metric-value safe" id="valLogins">180</div>
+        <div class="metric-bar-bg" style="margin-top:10px">
+          <div class="metric-bar-fill" id="barLogins" style="width:1.8%;background:var(--green)"></div>
+        </div>
+        <div class="metric-trend" id="trendLogins">Brute-force activo — IPs origen: múltiples</div>
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <!-- Códigos de Acción -->
+      <div class="codes-card">
+        <div class="card-header">
+          <span class="card-header-title">⚡ Códigos de Acción</span>
+          <span style="font-size:.65rem;color:var(--red);letter-spacing:1px">SOLO MONITOR</span>
+        </div>
+        <p class="codes-subtitle">🗣️ Comunica estos códigos al Técnico para ejecutar contramedidas</p>
+
+        <div class="code-item" id="code-ISO">
+          <div class="code-info">
+            <div class="code-action">🛡️ Aislar Red</div>
+            <div class="code-desc">Reduce tráfico malicioso</div>
+          </div>
+          <div class="code-value" id="val-ISO">—</div>
+        </div>
+
+        <div class="code-item" id="code-DEC">
+          <div class="code-info">
+            <div class="code-action">🔑 Desencriptar</div>
+            <div class="code-desc">Recupera archivos secuestrados</div>
+          </div>
+          <div class="code-value" id="val-DEC">—</div>
+        </div>
+
+        <div class="code-item" id="code-BLK">
+          <div class="code-info">
+            <div class="code-action">🔒 Bloquear Puertos</div>
+            <div class="code-desc">Detiene intentos de intrusión</div>
+          </div>
+          <div class="code-value" id="val-BLK">—</div>
+        </div>
+
+        <div class="code-item" id="code-EMR">
+          <div class="code-info">
+            <div class="code-action">⛔ Apagado Emergencia</div>
+            <div class="code-desc">Impacto máximo en la amenaza</div>
+          </div>
+          <div class="code-value" id="val-EMR">—</div>
+        </div>
+      </div>
+
+      <!-- Event Log -->
+      <div class="log-card">
+        <div class="card-header">
+          <span class="card-header-title">📋 Log de Eventos</span>
+        </div>
+        <div class="log-body" id="logBody">
+          <span class="log-entry">Conectando al servidor SOC...</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Overlays -->
+  <div class="overlay" id="overlayGameover">
+    <div class="overlay-box">
+      <div class="big-icon">💀</div>
+      <h2 style="color:var(--red)">SISTEMA COMPROMETIDO</h2>
+      <p>El ransomware tomó el control total de la infraestructura. Los datos fueron exfiltrados.</p>
+      <button class="btn-reset" onclick="location.href='/'">← Volver al Inicio</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlayWon">
+    <div class="overlay-box">
+      <div class="big-icon">🏆</div>
+      <h2 style="color:var(--green)">AMENAZA NEUTRALIZADA</h2>
+      <p>El equipo SOC contuvo el ataque exitosamente. El sistema ha sido asegurado.</p>
+      <button class="btn-reset" onclick="location.href='/'">← Nueva Partida</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlayWaiting">
+    <div class="overlay-box">
+      <div class="big-icon" style="animation: pulse 1.5s ease-in-out infinite;">⏳</div>
+      <h2 style="color:var(--yellow)">ESPERANDO TÉCNICO</h2>
+      <p>Comparte el ID de sala con tu compañero Técnico para comenzar la misión.</p>
+      <p style="margin-top:12px;font-family:'Share Tech Mono',monospace;font-size:1.2rem;color:var(--accent)" id="waitingRoomId">—</p>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const params  = new URLSearchParams(location.search);
+    const roomId  = (params.get('room') || 'SOC01').toUpperCase();
+    const role    = 'monitor';
+
+    document.getElementById('roomIdDisplay').textContent = roomId;
+    document.getElementById('waitingRoomId').textContent = `ID: ${roomId}`;
+
+    const socket = io();
+
+    socket.on('connect', () => {
+      socket.emit('join-room', { roomId, role });
+    });
+
+    socket.on('joined', ({ roomId }) => {
+      console.log('Conectado como Monitor en sala', roomId);
+    });
+
+    socket.on('error', ({ message }) => {
+      alert(`⚠️ ${message}`);
+      location.href = '/';
+    });
+
+    socket.on('game-start', ({ message }) => {
+      document.getElementById('overlayWaiting').classList.remove('show');
+      addLog(message, 'info');
+    });
+
+    socket.on('game-over', ({ message }) => {
+      document.getElementById('overlayGameover').classList.add('show');
+    });
+
+    socket.on('game-won', ({ message }) => {
+      document.getElementById('overlayWon').classList.add('show');
+    });
+
+    socket.on('game-reset', () => location.reload());
+
+    socket.on('state-update', ({ metrics, phase, logs, actionCodes }) => {
+      updateUI(metrics, phase, logs, actionCodes);
+    });
+
+    function updateUI(metrics, phase, logs, actionCodes) {
+      // Phase badge
+      const pb = document.getElementById('phaseBadge');
+      pb.className = 'phase-badge';
+      const phaseLabels = { waiting:'ESPERANDO...', playing:'● EN VIVO', gameover:'CRISIS TOTAL', won:'NEUTRALIZADO' };
+      pb.textContent = phaseLabels[phase] || phase;
+      pb.classList.add(`phase-${phase}`);
+
+      // Overlay
+      if (phase === 'waiting') document.getElementById('overlayWaiting').classList.add('show');
+      else document.getElementById('overlayWaiting').classList.remove('show');
+
+      // Crisis bar
+      const cl = metrics.crisisLevel || 0;
+      document.getElementById('crisisBar').style.width = cl + '%';
+      const cv = document.getElementById('crisisValue');
+      cv.textContent = cl + '%';
+      cv.style.color = cl < 40 ? 'var(--green)' : cl < 70 ? 'var(--yellow)' : cl < 90 ? 'var(--orange)' : 'var(--red)';
+
+      // Tráfico
+      const t = metrics.maliciousTraffic;
+      updateMetric('Traffic', t, 100, t.toFixed(1) + '%', `▲ Tráfico malicioso creciendo — Último origen: 10.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`);
+
+      // Archivos
+      const e = metrics.encryptedFiles;
+      updateMetric('Files', e, 100, e.toFixed(1) + '%', `Propagación en sector /docs, /backup, /finance — ${(e*10).toFixed(0)} GB afectados`);
+
+      // Logins
+      const l = metrics.failedLogins;
+      updateMetric('Logins', l, 1000, l.toLocaleString(), `Brute-force activo — ${Math.floor(l/10)} IPs únicas bloqueadas`);
+
+      // Códigos de acción
+      if (actionCodes) {
+        document.getElementById('val-ISO').textContent = actionCodes.ISOLATE_NETWORK    || '—';
+        document.getElementById('val-DEC').textContent = actionCodes.DECRYPT_FILES      || '—';
+        document.getElementById('val-BLK').textContent = actionCodes.BLOCK_PORTS        || '—';
+        document.getElementById('val-EMR').textContent = actionCodes.EMERGENCY_SHUTDOWN || '—';
+      }
+
+      // Logs
+      if (logs && logs.length) renderLogs(logs);
+
+      // Technician dot
+      // (we don't have player state here directly, approximate from phase)
+      if (phase === 'playing') {
+        document.getElementById('dotTechnician').classList.add('on');
+      }
+    }
+
+    function updateMetric(id, val, max, display, trend) {
+      const pct = Math.min(100, (val / max) * 100);
+      const level = pct < 30 ? 'safe' : pct < 60 ? 'warn' : pct < 80 ? 'danger' : 'crit';
+      const colors = { safe:'var(--green)', warn:'var(--yellow)', danger:'var(--orange)', crit:'var(--red)' };
+
+      const valEl = document.getElementById(`val${id}`);
+      valEl.textContent = display;
+      valEl.className = `metric-value ${level}`;
+
+      const bar = document.getElementById(`bar${id}`);
+      bar.style.width = pct + '%';
+      bar.style.background = colors[level];
+
+      const card = document.getElementById(`card${id}`);
+      card.className = 'metric-card' + (level === 'crit' ? ' alert' : level === 'danger' ? ' warn' : '');
+
+      document.getElementById(`trend${id}`).textContent = trend;
+    }
+
+    function renderLogs(logs) {
+      const body = document.getElementById('logBody');
+      body.innerHTML = logs.map(line => {
+        let cls = '';
+        if (line.includes('✅') || line.includes('🏆') || line.includes('SEGURO')) cls = 'success';
+        else if (line.includes('❌') || line.includes('💀') || line.includes('COMPROMETIDO')) cls = 'error';
+        else if (line.includes('⚠️') || line.includes('🚨') || line.includes('ALERTA')) cls = 'warn';
+        else if (line.includes('🔑') || line.includes('ISO') || line.includes('DEC') || line.includes('BLK') || line.includes('EMR') || line.includes('conectado')) cls = 'info';
+        return `<span class="log-entry ${cls}">${line}</span>`;
+      }).join('');
+      body.scrollTop = body.scrollHeight;
+    }
+
+    function addLog(msg, type = '') {
+      const body = document.getElementById('logBody');
+      const span = document.createElement('span');
+      span.className = `log-entry ${type}`;
+      span.textContent = msg;
+      body.appendChild(span);
+      body.scrollTop = body.scrollHeight;
+    }
+  </script>
+</body>
+</html>
