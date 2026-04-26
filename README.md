@@ -3,12 +3,8 @@
 Sistema de juego cooperativo en tiempo real para gestión de crisis de **Ciberseguridad (SOC/Ransomware)**.
 
 ## 👥 Integrantes
-<!-- Añade aquí los nombres completos de la pareja -->
-- Integrante 1: ___________________________
-- Integrante 2: ___________________________
-
-## 🎯 Temática
-**Ciberseguridad — SOC (Security Operations Center) / Ataque Ransomware**
+- Integrante 1:Maicol Castillo 
+- Integrante 2: Jairo otero
 
 ## 🏗️ Arquitectura
 
